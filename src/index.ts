@@ -107,7 +107,11 @@ async function fetchResults(
   if (state.controller) {
     state.controller.abort()
   } else {
-    remoteInput.dispatchEvent(new CustomEvent('loadstart'))
+    const start = new CustomEvent('loadstart', { cancelable: true })
+    if (!remoteInput.dispatchEvent(start)) {
+      state.currentQuery = null
+      return
+    }
     remoteInput.setAttribute('loading', '')
   }
 
