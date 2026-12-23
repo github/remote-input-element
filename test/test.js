@@ -60,6 +60,40 @@ describe('remote-input', function () {
       })
     }
 
+    it('lets focus keep the initial results and retries a canceled query', async function () {
+      results.textContent = '123'
+      const originalFetch = window.fetch
+      let requests = 0
+      window.fetch = (...args) => {
+        requests++
+        return originalFetch(...args)
+      }
+      try {
+        remoteInput.addEventListener(
+          'loadstart',
+          (event) => event.preventDefault(),
+          {
+            once: true
+          }
+        )
+        input.dispatchEvent(new Event('focus'))
+        assert.equal(requests, 0)
+        assert.isFalse(remoteInput.hasAttribute('loading'))
+        assert.equal(results.textContent, '123')
+
+        const success = once(remoteInput, 'remote-input-success')
+        input.dispatchEvent(new Event('focus'))
+        await success
+        assert.equal(requests, 1)
+        assert.equal(
+          results.querySelector('ol').getAttribute('data-src'),
+          '/results?q='
+        )
+      } finally {
+        window.fetch = originalFetch
+      }
+    })
+
     it('emits network events in order', async function () {
       const events = []
       const track = (event) => events.push(event.type)

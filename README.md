@@ -45,7 +45,7 @@ remote-input[loading] .loading-icon { display: inline; }
 
 ### Events
 
-- `loadstart` - The server fetch has started.
+- `loadstart` - Fires before loading begins. Call `event.preventDefault()` to skip the fetch and keep the current results. The same query can be retried.
 - `load` - The network request completed successfully.
 - `error` - The network request failed.
 - `loadend` - The network request has completed.
