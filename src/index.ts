@@ -111,21 +111,26 @@ async function fetchResults(
     remoteInput.setAttribute('loading', '')
   }
 
-  state.controller = makeAbortController()
+  const controller = makeAbortController()
+  state.controller = controller
 
   let response
   let html = ''
   try {
     response = await fetchWithNetworkEvents(remoteInput, url.toString(), {
-      signal: state.controller.signal,
+      signal: controller.signal,
       credentials: 'same-origin',
       headers: { accept: 'text/fragment+html' }
     })
     html = await response.text()
+    if (state.controller !== controller) return
+    if (!response.ok) state.currentQuery = null
     remoteInput.removeAttribute('loading')
     state.controller = null
   } catch (error) {
+    if (state.controller !== controller) return
     if (error instanceof Error && error.name !== 'AbortError') {
+      state.currentQuery = null
       remoteInput.removeAttribute('loading')
       state.controller = null
     }
