@@ -91,9 +91,7 @@ describe('remote-input', function () {
         pending[1](new Response('new result'))
         await success
 
-        const finished = once(remoteInput, 'loadend')
         pending[0](new Response('old failure', { status: 500 }))
-        await finished
         await new Promise((resolve) => setTimeout(resolve, 0))
         input.dispatchEvent(new Event('focus'))
 
@@ -103,6 +101,50 @@ describe('remote-input', function () {
         window.fetch = originalFetch
       }
     })
+
+    it('keeps the search started by a loadstart listener', async function () {
+      remoteInput.addEventListener(
+        'loadstart',
+        () => changeValue(input, 'new'),
+        {
+          once: true
+        }
+      )
+      const success = once(remoteInput, 'remote-input-success')
+      changeValue(input, 'old')
+      await success
+      assert.equal(
+        results.querySelector('ol').getAttribute('data-src'),
+        '/results?q=new'
+      )
+    })
+
+    for (const name of ['error', 'loadend']) {
+      it(`allows an immediate retry from ${name}`, async function () {
+        const originalFetch = window.fetch
+        let requests = 0
+        window.fetch = async () => {
+          if (++requests === 1) throw new TypeError('offline')
+          return new Response('retried')
+        }
+        try {
+          remoteInput.addEventListener(
+            name,
+            () => input.dispatchEvent(new Event('focus')),
+            { once: true }
+          )
+          const failed = once(remoteInput, 'loadend')
+          const success = once(remoteInput, 'remote-input-success')
+          changeValue(input, 'test')
+          await failed
+          assert.equal(requests, 2)
+          await success
+          assert.equal(results.textContent, 'retried')
+        } finally {
+          window.fetch = originalFetch
+        }
+      })
+    }
 
     it('emits network events in order', async function () {
       const events = []

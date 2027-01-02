@@ -104,38 +104,45 @@ async function fetchResults(
   params.append(remoteInput.getAttribute('param') || 'q', query)
   url.search = params.toString()
 
-  if (state.controller) {
-    state.controller.abort()
-  } else {
-    remoteInput.dispatchEvent(new CustomEvent('loadstart'))
-    remoteInput.setAttribute('loading', '')
-  }
-
+  const previous = state.controller
   const controller = makeAbortController()
   state.controller = controller
+  if (previous) {
+    previous.abort()
+  } else {
+    remoteInput.setAttribute('loading', '')
+    remoteInput.dispatchEvent(new CustomEvent('loadstart'))
+  }
+  if (state.controller !== controller) return
 
   let response
   let html = ''
   try {
-    response = await fetchWithNetworkEvents(remoteInput, url.toString(), {
+    response = await fetch(url.toString(), {
       signal: controller.signal,
       credentials: 'same-origin',
       headers: { accept: 'text/fragment+html' }
     })
     html = await response.text()
-    if (state.controller !== controller) return
-    if (!response.ok) state.currentQuery = null
-    remoteInput.removeAttribute('loading')
-    state.controller = null
   } catch (error) {
     if (state.controller !== controller) return
+    state.currentQuery = null
+    state.controller = null
+    remoteInput.removeAttribute('loading')
     if (error instanceof Error && error.name !== 'AbortError') {
-      state.currentQuery = null
-      remoteInput.removeAttribute('loading')
-      state.controller = null
+      remoteInput.dispatchEvent(new CustomEvent('error'))
+      remoteInput.dispatchEvent(new CustomEvent('loadend'))
     }
     return
   }
+
+  if (state.controller !== controller) return
+  if (!response.ok) state.currentQuery = null
+  remoteInput.removeAttribute('loading')
+  remoteInput.dispatchEvent(new CustomEvent('load'))
+  remoteInput.dispatchEvent(new CustomEvent('loadend'))
+  if (state.controller !== controller) return
+  state.controller = null
 
   if (response && response.ok) {
     resultsContainer.innerHTML = html
@@ -149,25 +156,6 @@ async function fetchResults(
     remoteInput.dispatchEvent(
       new CustomEvent('remote-input-error', { bubbles: true })
     )
-  }
-}
-
-async function fetchWithNetworkEvents(
-  el: Element,
-  url: string,
-  options: RequestInit
-): Promise<Response> {
-  try {
-    const response = await fetch(url, options)
-    el.dispatchEvent(new CustomEvent('load'))
-    el.dispatchEvent(new CustomEvent('loadend'))
-    return response
-  } catch (error) {
-    if (error instanceof Error && error?.name !== 'AbortError') {
-      el.dispatchEvent(new CustomEvent('error'))
-      el.dispatchEvent(new CustomEvent('loadend'))
-    }
-    throw error
   }
 }
 
